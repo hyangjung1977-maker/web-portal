@@ -28,6 +28,10 @@
         allow update: if request.resource.data.diff(resource.data).affectedKeys().size() == 1;
         allow delete: if false;
       }
+      match /portalConfig/{doc} {
+        allow read: if true;
+        allow write: if request.auth != null && request.auth.token.email == 'admin@portal.local';
+      }
     }
   }
 
@@ -289,6 +293,7 @@ dialog::backdrop{background:rgba(60,40,90,.45)}
 <dialog id="dlg" aria-labelledby="dlgT">
   <div class="dh"><h2 id="dlgT">앱 관리</h2><button class="x" id="dlgX" aria-label="닫기">×</button></div>
   <div class="db">
+    <div class="btns" style="margin-top:0;align-items:center"><span class="hintline" style="flex:1">관리자로 로그인되어 있어요</span><button class="btn" id="logoutBtn">로그아웃</button></div>
     <form class="form" id="form">
       <input type="hidden" id="fId">
       <label>웹앱 이름<input id="fName" required placeholder="예: 출석 체크"></label>
@@ -323,6 +328,19 @@ dialog::backdrop{background:rgba(60,40,90,.45)}
   </div>
 </dialog>
 
+<dialog id="loginDlg" aria-labelledby="lT" style="width:min(400px,calc(100vw - 24px))">
+  <div class="dh"><h2 id="lT">관리자 로그인</h2><button class="x" id="loginX" aria-label="닫기">×</button></div>
+  <div class="db">
+    <div class="form">
+      <label class="full">아이디<input id="lId" autocomplete="username" value="admin"></label>
+      <label class="full">비밀번호<input id="lPw" type="password" autocomplete="current-password"></label>
+    </div>
+    <div class="btns"><button class="btn pri" id="lBtn">로그인</button></div>
+    <div class="msg" id="lMsg" role="status"></div>
+    <p class="hintline">관리자만 웹앱 목록을 고칠 수 있어요. 계정은 파이어베이스 Authentication에서 만들어요.</p>
+  </div>
+</dialog>
+
 <script>
 {
 /* =========================================================
@@ -339,7 +357,10 @@ const CONFIG = {
   // 전체 방문자 클릭수를 모으려면 null 을 파이어베이스 웹 앱 설정 값으로 바꾸세요.
   // 예: { apiKey:'AIza...', authDomain:'내프로젝트.firebaseapp.com', projectId:'내프로젝트', appId:'1:...:web:...' }
   firebase: null,
-  statsCollection: 'portalStats'
+  statsCollection: 'portalStats',
+  // 관리자 로그인: 파이어베이스 Authentication 에 아래 이메일로 계정을 만드세요 (비밀번호 6자 이상)
+  adminId: 'admin',
+  adminEmail: 'admin@portal.local'
 };
 
 /* =========================================================
@@ -422,7 +443,7 @@ const WD = ['일','월','화','수','목','금','토'];
 const hashIdx = s => [...String(s)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
 const colorOf = key => 'var(--' + (CONFIG.taskColors[key] || PALETTE[hashIdx(key) % PALETTE.length]) + ')';
 
-let apps = ls.get('portal.apps.v3', null) || DEFAULT_APPS;
+let apps = DEFAULT_APPS;
 let favs = new Set(ls.get('portal.fav', []));
 let recent = ls.get('portal.recent', []);
 let stats = {total:{}, daily:{}};
@@ -445,10 +466,7 @@ const Local = {
 const FB = {
   name:'Firebase (모든 방문자 합산)',
   async init(){
-    const V = 'https://cdn.jsdelivr.net/npm/firebase@10.12.2/';
-    await loadScript(V + 'firebase-app-compat.js');
-    await loadScript(V + 'firebase-firestore-compat.js');
-    if (!firebase.apps.length) firebase.initializeApp(CONFIG.firebase);
+    await loadFirebase();
     this.fs = firebase.firestore();
     this.col = this.fs.collection(CONFIG.statsCollection);
   },
@@ -467,6 +485,47 @@ const FB = {
     ]);
   }
 };
+let fbReady = null;
+function loadFirebase(){
+  if (!CONFIG.firebase) return Promise.reject(Object.assign(new Error('config'), {code:'firebase-config-missing'}));
+  return fbReady ||= (async () => {
+    const V = 'https://cdn.jsdelivr.net/npm/firebase@10.12.2/';
+    await loadScript(V + 'firebase-app-compat.js');
+    await loadScript(V + 'firebase-auth-compat.js');
+    await loadScript(V + 'firebase-firestore-compat.js');
+    if (!firebase.apps.length) firebase.initializeApp(CONFIG.firebase);
+    return firebase;
+  })();
+}
+const Admin = {
+  user: null,
+  async init(){
+    await loadFirebase();
+    firebase.auth().onAuthStateChanged(u => { this.user = (u && u.email === CONFIG.adminEmail) ? u : null; });
+  },
+  async login(id, pw){
+    await loadFirebase();
+    const v = (id || '').trim();
+    const email = v === CONFIG.adminId ? CONFIG.adminEmail : v;
+    const cred = await firebase.auth().signInWithEmailAndPassword(email, pw);
+    if (!cred.user || cred.user.email !== CONFIG.adminEmail) {
+      await firebase.auth().signOut();
+      throw Object.assign(new Error('not-admin'), {code:'not-admin'});
+    }
+    this.user = cred.user;
+  },
+  async logout(){
+    if (fbReady) await firebase.auth().signOut();
+    this.user = null;
+  }
+};
+let pendingAdmin = null;
+function withAdmin(cb){
+  if (Admin.user) { cb(); return; }
+  pendingAdmin = cb;
+  $('lId').value = CONFIG.adminId; $('lPw').value = ''; $('lMsg').textContent = '';
+  $('loginDlg').showModal(); $('lPw').focus();
+}
 let store = Local;
 
 /* ---------- 그리기 ---------- */
@@ -577,7 +636,7 @@ document.addEventListener('click', e => {
     return;
   }
   const fx = e.target.closest('[data-fix]');
-  if (fx) { fillManage(); editForm(byId(fx.dataset.fix)); dlg.showModal(); $('fUrl').focus(); return; }
+  if (fx) { withAdmin(() => { fillManage(); editForm(byId(fx.dataset.fix)); dlg.showModal(); $('fUrl').focus(); }); return; }
   const f = e.target.closest('[data-fav]');
   if (f) {
     const id = f.dataset.fav;
@@ -594,7 +653,14 @@ addEventListener('hashchange', () => { const h = location.hash.slice(1); if (h =
 
 /* ---------- 앱 관리 ---------- */
 const dlg = $('dlg');
-const saveApps = () => { ls.set('portal.apps.v3', apps); fillManage(); render(); };
+const saveApps = async () => {
+  fillManage(); render();
+  if (!Admin.user) { $('fMsg').textContent = '관리자로 로그인해야 저장할 수 있어요.'; return; }
+  try {
+    await firebase.firestore().collection('portalConfig').doc('apps').set({apps});
+    $('fMsg').textContent = '저장했어요. 모든 방문자에게 반영돼요.';
+  } catch (e) { $('fMsg').textContent = '저장에 실패했어요 (' + (e.code || e.message) + ')'; }
+};
 function fillManage(){
   const tasks = [...new Set([...CONFIG.taskOrder, ...apps.map(a => a.task).filter(Boolean)])];
   const units = [...new Set(apps.map(a => a.unit).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ko', {numeric:true}));
@@ -611,8 +677,30 @@ function editForm(a){
   $('fDel').hidden = !a; $('fDel').dataset.armed = ''; $('fDel').textContent = '이 웹앱 삭제';
   $('fMsg').textContent = a ? `‘${a.name}’ 편집 중` : '';
 }
-$('openManage').addEventListener('click', e => { e.preventDefault(); fillManage(); editForm(null); dlg.showModal(); });
+$('openManage').addEventListener('click', e => { e.preventDefault(); withAdmin(() => { fillManage(); editForm(null); dlg.showModal(); }); });
 $('dlgX').addEventListener('click', () => dlg.close());
+$('logoutBtn').addEventListener('click', async () => { await Admin.logout(); dlg.close(); });
+$('loginX').addEventListener('click', () => { pendingAdmin = null; $('loginDlg').close(); });
+$('lPw').addEventListener('keydown', e => { if (e.key === 'Enter') $('lBtn').click(); });
+$('lBtn').addEventListener('click', async () => {
+  $('lMsg').textContent = '확인하고 있어요…';
+  try {
+    await Admin.login($('lId').value, $('lPw').value);
+    $('loginDlg').close();
+    const cb = pendingAdmin; pendingAdmin = null; if (cb) cb();
+  } catch (e) {
+    const m = {
+      'not-admin': '관리자 계정이 아니에요.',
+      'auth/invalid-credential': '아이디 또는 비밀번호가 맞지 않아요.',
+      'auth/wrong-password': '아이디 또는 비밀번호가 맞지 않아요.',
+      'auth/user-not-found': '아이디 또는 비밀번호가 맞지 않아요.',
+      'auth/too-many-requests': '시도가 너무 많아요. 잠시 후 다시 해 주세요.',
+      'auth/unauthorized-domain': '이 주소는 파이어베이스에서 허용되지 않았어요. 승인된 도메인에 추가해 주세요.',
+      'firebase-config-missing': 'CONFIG.firebase 설정을 먼저 넣어야 로그인할 수 있어요.'
+    };
+    $('lMsg').textContent = m[e.code] || ('로그인에 실패했어요 (' + (e.code || e.message) + ')');
+  }
+});
 $('fNew').addEventListener('click', () => editForm(null));
 $('mList').addEventListener('click', e => { const b = e.target.closest('[data-edit]'); if (b) { editForm(byId(b.dataset.edit)); $('fName').focus(); } });
 $('fSave').addEventListener('click', () => {
@@ -659,6 +747,13 @@ render();
 async function boot(){
   try { if (CONFIG.firebase) { await FB.init(); store = FB; } }
   catch (e) { console.warn('Firebase 연결 실패, 브라우저 저장으로 전환', e); store = Local; }
+  if (store === FB) {
+    try {
+      const d = await firebase.firestore().collection('portalConfig').doc('apps').get();
+      if (d.exists && Array.isArray(d.data().apps)) apps = d.data().apps;
+    } catch (e) { console.warn('웹앱 목록을 불러오지 못했어요', e); }
+    Admin.init().catch(e => console.warn(e));
+  }
   $('mode').textContent = store.name;
   const timer = setTimeout(() => { $('foot').textContent = '클릭수를 불러오는 데 시간이 걸리고 있어요'; }, 10000);
   try {

@@ -315,7 +315,7 @@ dialog::backdrop{background:rgba(60,40,90,.45)}
 
     <div class="dsec">
       <h3>모든 사람에게 반영하기</h3>
-      <p>관리자로 로그인해 ‘저장’을 누르면 파이어베이스에 저장되어 모든 방문자에게 보여요. 아래 코드는 백업용이에요.</p>
+      <p>여기서 고친 목록은 이 브라우저에만 저장돼요. 아래 코드를 복사해 index.html의 <code>DEFAULT_APPS</code> 부분을 바꾼 뒤 깃허브나 파이어베이스에 다시 올리면 모두에게 보여요.</p>
       <textarea class="code" id="exportBox" readonly aria-label="내보낼 코드"></textarea>
       <div class="btns"><button class="btn pri" id="copyBtn">코드 복사</button><button class="btn" id="resetBtn">코드에 있는 목록으로 되돌리기</button></div>
     </div>
@@ -357,13 +357,15 @@ const CONFIG = {
   // 전체 방문자 클릭수를 모으려면 null 을 파이어베이스 웹 앱 설정 값으로 바꾸세요.
   // 예: { apiKey:'AIza...', authDomain:'내프로젝트.firebaseapp.com', projectId:'내프로젝트', appId:'1:...:web:...' }
   firebase: {
-    apiKey: "AIzaSyBTEklEBsODSj3h3WZfORLMz3OtqBoA8hY",
-  authDomain: "web-app-deployment-8fc40.firebaseapp.com",
-  projectId: "web-app-deployment-8fc40",
-  storageBucket: "web-app-deployment-8fc40.firebasestorage.app",
-  messagingSenderId: "1002968904489",
-  appId: "1:1002968904489:web:62bf91fa85c928e0d6bd38"
-  },
+  apiKey: "AIzaSyCpDV0Wi48EZNE2FFIMCqLveGCJGrIQe-E",
+  authDomain: "new005.firebaseapp.com",
+  databaseURL: "https://new005.firebaseio.com",
+  projectId: "new005",
+  storageBucket: "new005.firebasestorage.app",
+  messagingSenderId: "930317274373",
+  appId: "1:930317274373:web:6eb6b6fc81b098b427fb6c",
+  measurementId: "G-5Z5JR8FMN6"
+},
   statsCollection: 'portalStats',
   // 관리자 로그인: 파이어베이스 Authentication 에 아래 이메일로 계정을 만드세요 (비밀번호 6자 이상)
   adminId: 'admin',
@@ -732,7 +734,7 @@ $('copyBtn').addEventListener('click', async () => {
   catch (e) { $('exportBox').select(); $('copyBtn').textContent = '선택됨 · Ctrl+C'; }
   setTimeout(() => $('copyBtn').textContent = '코드 복사', 2000);
 });
-$('resetBtn').addEventListener('click', () => { ls.del('portal.apps.v3'); apps = DEFAULT_APPS; editForm(null); saveApps(); });
+$('resetBtn').addEventListener('click', () => { ls.del('portal.apps.v3'); apps = DEFAULT_APPS; fillManage(); editForm(null); render(); $('fMsg').textContent = '코드에 있는 목록으로 되돌렸어요.'; });
 $('importBtn').addEventListener('click', () => {
   try {
     const t = $('importBox').value.trim().replace(/^const\s+DEFAULT_APPS\s*=\s*/, '').replace(/;\s*$/, '');
@@ -752,14 +754,6 @@ setView(location.hash.slice(1) === 'unit' ? 'unit' : 'task');
 render();
 
 async function boot(){
-  // Firebase Hosting 주소라면 호스팅이 알려 주는 설정을 우선 사용합니다
-  if (/\.(web\.app|firebaseapp\.com)$/.test(location.hostname)) {
-    try {
-      const r = await fetch('/__/firebase/init.json');
-      const j = r.ok ? await r.json() : null;
-      if (j && j.apiKey) CONFIG.firebase = j;
-    } catch (e) { console.warn('자동 설정을 읽지 못했어요', e); }
-  }
   try { if (CONFIG.firebase) { await FB.init(); store = FB; } }
   catch (e) { console.warn('Firebase 연결 실패, 브라우저 저장으로 전환', e); store = Local; }
   if (store === FB) {
@@ -784,6 +778,6 @@ async function boot(){
 boot();
 }
 </script>
-<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+
 </body>
 </html>

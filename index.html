@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>웹앱 포털</title>
+<meta name="claude:search" content="여러 웹앱을 업무별, 단원별로 모아 보여주는 파스텔 톤 홈페이지형 포털입니다. 검색하고, 즐겨찾기하고, 카드를 눌러 각 웹앱을 열 수 있으며 오늘 클릭수와 누적 클릭수, 최근 7일 이용 막대그래프를 보여줍니다. 연보라, 민트, 분홍, 하늘색 파스텔 카드로 꾸민 링크 모음, 바로가기 대시보드 형태입니다.">
+<!--
+  ============================================================
+  배포 안내 (이 파일 하나만 있으면 됩니다)
+  ------------------------------------------------------------
+  [깃허브 Pages]  저장소 맨 위에 index.html 로 올리기 →
+                  Settings → Pages → Branch: main / (root) → Save
+  [파이어베이스 Hosting]  firebase init hosting → public 폴더에
+                  index.html 넣기 → firebase deploy --only hosting
+
+  [전체 방문자 클릭수 모으기 — Firestore]
+  1) 파이어베이스 콘솔 → 프로젝트 설정 → 웹 앱 추가 → 나오는 firebaseConfig 값을
+     아래 스크립트의 CONFIG.firebase 에 붙여 넣기
+  2) Firestore Database 만들기 → 규칙(Rules) 탭에 아래 내용 붙여 넣고 게시
+
+  rules_version = '2';
+  service cloud.firestore {
+    match /databases/{database}/documents {
+      match /portalStats/{doc} {
+        allow read: if true;
+        allow create: if request.resource.data.size() == 1;
+        allow update: if request.resource.data.diff(resource.data).affectedKeys().size() == 1;
+        allow delete: if false;
+      }
+    }
+  }
+
+  ※ CONFIG.firebase 가 null 이면 클릭수는 각자 브라우저에만 저장됩니다.
+  ※ 깃허브 Pages 주소에서 쓰려면 Firebase 콘솔 → Authentication → 설정 →
+     승인된 도메인에 '아이디.github.io' 를 추가해 두면 안전합니다.
+  ============================================================
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fdfaff,#1b1826);--card:light-dark(#fff,#262137);--ink:light-dark(#3b3452,#f1edff);--mute:light-dark(#7b7494,#b5aecd);--line:light-dark(#ede7f8,#383150);--lav:light-dark(#e7defd,#352d55);--pink:light-dark(#ffd8e6,#56304a);--mint:light-dark(#cff2e1,#20483b);--peach:light-dark(#ffe1cf,#553a2c);--sky:light-dark(#d6e9ff,#253f5d);--lemon:light-dark(#fff1b6,#4c4424);--acc:light-dark(#ff7fb2,#ff9cc5);--accInk:light-dark(#c93f78,#ffb6d4);--sh:0 6px 18px light-dark(rgba(120,90,180,.10),rgba(0,0,0,.35))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Gowun Dodum","Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,h4,.jua{font-family:Jua,"Gowun Dodum",sans-serif;font-weight:400;line-height:1.15;margin:0}
+a{color:inherit}button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}html{scroll-padding-top:84px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+header .wrap{display:flex;align-items:center;gap:16px;min-height:66px;flex-wrap:wrap;padding-block:8px}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;font-size:22px}
+.mark{display:grid;grid-template-columns:1fr 1fr;gap:3px;width:32px;height:32px}
+.mark i{border-radius:5px}.mark i:nth-child(1){background:var(--pink)}.mark i:nth-child(2){background:var(--mint)}.mark i:nth-child(3){background:var(--sky)}.mark i:nth-child(4){background:var(--lemon)}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+nav a{text-decoration:none;padding:8px 14px;border-radius:999px;font-size:15px;color:var(--mute)}
+nav a:hover,nav a[aria-current]{background:var(--lav);color:var(--ink)}
+.search{margin-left:auto;flex:1 1 220px;max-width:360px;position:relative}
+.search input{width:100%;height:44px;border-radius:999px;border:2px solid var(--line);background:var(--card);padding:0 16px 0 42px;font-size:16px}
+.search input:focus{border-color:var(--acc);outline:0}
+.search svg{position:absolute;left:15px;top:13px;color:var(--mute)}
+</style>
+<header>
+  <div class="wrap">
+    <a class="brand jua" href="#top"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span id="siteTitle">웹앱 포털</span></a>
+    <nav aria-label="보기">
+      <a href="#task" data-view="task">업무별</a>
+      <a href="#unit" data-view="unit">단원별</a>
+      <a href="#popular">인기</a>
+      <a href="#" id="openManage">앱 관리</a>
+    </nav>
+    <label class="search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="search" placeholder="웹앱 이름, 업무, 단원 검색" aria-label="웹앱 검색" autocomplete="off"></label>
+  </div>
+</header>
+
+<style>
+.hero{background:var(--lav);position:relative;overflow:hidden}
+.hero::before,.hero::after{content:"";position:absolute;border-radius:50%;pointer-events:none}
+.hero::before{width:340px;height:340px;background:var(--pink);right:-90px;top:-120px;opacity:.7}
+.hero::after{width:220px;height:220px;background:var(--mint);left:-70px;bottom:-110px;opacity:.7}
+.hero .wrap{position:relative;z-index:1;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:28px;padding-block:40px 36px;align-items:center}
+.hero h1{font-size:clamp(32px,4.6vw,52px);line-height:1.12}
+.hero p.lead{color:var(--mute);margin:12px 0 22px;max-width:44ch;font-size:17px}
+.reads{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.reads div{background:var(--card);border-radius:20px;padding:14px 16px;box-shadow:var(--sh)}
+.reads b{display:block;font-family:Jua,sans-serif;font-weight:400;font-size:clamp(28px,3.6vw,40px);line-height:1.1;font-variant-numeric:tabular-nums}
+.reads span{font-size:14px;color:var(--mute);display:flex;align-items:center;gap:6px}
+.reads span::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--c)}
+.reads .now b{color:var(--accInk)}
+.week{background:var(--card);border-radius:24px;padding:20px 20px 14px;box-shadow:var(--sh)}
+.week h2{font-size:18px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.week h2 span:last-child{font-family:"Gowun Dodum",sans-serif;font-size:14px;color:var(--mute)}
+.bars{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;height:170px;align-items:end;margin-top:14px}
+.bars div{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;gap:4px}
+.bars i{display:block;width:100%;max-width:40px;background:var(--lav);border-radius:12px 12px 6px 6px;min-height:6px;transition:height .5s}
+.bars .today i{background:var(--acc)}
+.bars em{font-style:normal;font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+.bars .today em{color:var(--accInk);font-weight:700}
+.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;text-align:center;font-size:13px;color:var(--mute);padding-top:8px}
+.days .today{color:var(--accInk);font-weight:700}
+@media(max-width:860px){.hero .wrap{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:420px){.reads{gap:8px}.reads div{padding:12px}}
+</style>
+<section class="hero" id="top">
+  <div class="wrap">
+    <div>
+      <h1>내가 만든 과학 웹앱,<br>한 곳에서 쏙쏙</h1>
+      <p class="lead">구글 앱스 스크립트, 파이어베이스, 깃허브로 만든 웹앱을 업무별·단원별로 모았어요. 카드를 누르면 새 창으로 열리고 클릭수가 기록돼요.</p>
+      <div class="reads">
+        <div class="now" style="--c:var(--acc)"><b id="rToday">0</b><span>오늘 클릭</span></div>
+        <div style="--c:var(--mint)"><b id="rTotal">0</b><span>누적 클릭</span></div>
+        <div style="--c:var(--sky)"><b id="rApps">0</b><span>웹앱 수</span></div>
+      </div>
+    </div>
+    <div class="week" aria-label="최근 7일 클릭수">
+      <h2><span>최근 7일 클릭수</span><span id="todayLabel"></span></h2>
+      <div class="bars" id="bars"></div>
+      <div class="days" id="days"></div>
+    </div>
+  </div>
+</section>
+
+<style>
+.band{padding-block:34px 18px}
+.band h2{font-size:24px;margin-bottom:14px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.band h2 small{font-family:"Gowun Dodum",sans-serif;font-size:14px;color:var(--mute)}
+.split{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:28px}
+.rank{list-style:none;margin:0;padding:6px;background:var(--card);border-radius:22px;box-shadow:var(--sh)}
+.rank li{display:grid;grid-template-columns:36px minmax(0,1fr) 52px;gap:12px;align-items:center;padding:10px 12px;border-radius:16px}
+.rank li:hover{background:var(--bg)}
+.rank .no{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-family:Jua,sans-serif;background:var(--c,var(--lav))}
+.rank a{text-decoration:none;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16px}
+.rank a:hover{color:var(--accInk)}
+.meter{height:8px;background:var(--bg);border-radius:99px;margin-top:6px;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--c,var(--lav));border-radius:99px}
+.rank .n{text-align:right;font-family:Jua,sans-serif;font-size:18px;font-variant-numeric:tabular-nums}
+.rank li.empty{display:block}
+.empty{padding:22px 16px;color:var(--mute);font-size:15px;list-style:none}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips a{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:999px;background:var(--c,var(--card));text-decoration:none;font-size:15px;transition:transform .15s}
+.chips a:hover{transform:translateY(-2px)}
+.chips .hint{color:var(--mute);font-size:15px;padding:8px 0}
+.sub{font-family:Jua,sans-serif;font-size:18px;margin:20px 0 10px}
+@media(max-width:860px){.split{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" id="popular">
+  <div class="wrap split">
+    <div>
+      <h2>오늘의 인기 웹앱 <small id="rankNote"></small></h2>
+      <ol class="rank" id="rank"></ol>
+    </div>
+    <div>
+      <h2>즐겨찾기</h2>
+      <div class="chips" id="favs"></div>
+      <p class="sub">최근에 연 웹앱</p>
+      <div class="chips" id="recent"></div>
+    </div>
+  </div>
+</section>
+
+<style>
+.main{padding-block:18px 56px}
+.bar2{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:16px}
+.seg{display:inline-flex;background:var(--card);border-radius:999px;padding:4px;box-shadow:var(--sh)}
+.seg button{border:0;background:none;min-height:42px;padding:0 20px;border-radius:999px;cursor:pointer;font-size:15px;color:var(--mute)}
+.seg button[aria-pressed=true]{background:var(--acc);color:#fff}
+.filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.filters select{height:44px;border-radius:999px;border:2px solid var(--line);background:var(--card);padding:0 14px;font-size:16px}
+.tog{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border:2px solid var(--line);border-radius:999px;background:var(--card);cursor:pointer;font-size:15px}
+.tog input{width:18px;height:18px;accent-color:var(--acc)}
+.note{font-size:13.5px;color:var(--mute);margin:0 0 18px;padding:8px 14px;background:var(--lemon);border-radius:12px;display:inline-block}
+.layout{display:grid;grid-template-columns:210px minmax(0,1fr);gap:28px}
+aside ul{list-style:none;margin:0;padding:8px;position:sticky;top:88px;background:var(--card);border-radius:20px;box-shadow:var(--sh)}
+aside a{display:flex;align-items:center;gap:10px;text-decoration:none;padding:9px 12px;border-radius:14px;font-size:15px}
+aside a::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--c);flex:none}
+aside a:hover{background:var(--bg)}
+aside a span{margin-left:auto;color:var(--mute);font-variant-numeric:tabular-nums}
+aside .lbl{font-family:Jua,sans-serif;font-size:16px;padding:0 12px 8px;color:var(--mute)}
+.group{margin-bottom:36px}
+.group h3{font-size:24px;display:flex;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+.group h3 .pill{background:var(--c);padding:4px 16px;border-radius:999px}
+.group h3 small{font-family:"Gowun Dodum",sans-serif;font-size:14px;color:var(--mute)}
+.group h3 .gc{margin-left:auto;font-family:"Gowun Dodum",sans-serif;font-size:14px;color:var(--mute);font-variant-numeric:tabular-nums}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
+.card{background:var(--card);border-radius:22px;padding:18px;display:flex;flex-direction:column;gap:10px;box-shadow:var(--sh);border:2px solid transparent;transition:transform .18s,border-color .18s}
+.card:hover{transform:translateY(-3px);border-color:var(--c)}
+.ct{display:grid;grid-template-columns:48px minmax(0,1fr) 40px;gap:12px;align-items:start}
+.tile{width:48px;height:48px;border-radius:16px;display:grid;place-items:center;font-family:Jua,sans-serif;font-size:22px;background:var(--c)}
+.card h4{font-size:18px;line-height:1.3}
+.card h4 a{text-decoration:none}
+.card h4 a:hover{color:var(--accInk)}
+.meta{font-size:13px;color:var(--mute);margin:3px 0 0}
+.fav{width:40px;height:40px;border:0;background:none;border-radius:12px;cursor:pointer;display:grid;place-items:center;color:var(--mute)}
+.fav:hover{background:var(--bg)}
+.fav[aria-pressed=true]{color:var(--acc)}
+.fav[aria-pressed=true] path{fill:currentColor}
+.desc{margin:0;font-size:15px;color:var(--mute);flex:1}
+.cf{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-top:4px}
+.pf{font-size:12.5px;padding:3px 10px;border-radius:999px;background:var(--bg);border:1px solid var(--line)}
+.cnt{font-size:13.5px;color:var(--mute);font-variant-numeric:tabular-nums}
+.cnt b{color:var(--accInk)}
+.open{margin-left:auto;display:inline-flex;align-items:center;min-height:40px;padding:0 18px;border-radius:999px;background:var(--c);text-decoration:none;font-size:15px;font-family:Jua,sans-serif;transition:background .15s,color .15s}
+.open:hover{background:var(--acc);color:#fff}
+.open.need{border:2px dashed var(--accInk);background:transparent;color:var(--accInk);cursor:pointer;font-size:14px}
+.open.need:hover{background:var(--pink);color:var(--accInk)}
+.none{padding:48px 0;text-align:center;color:var(--mute)}
+@media(max-width:860px){.layout{grid-template-columns:minmax(0,1fr)}aside{display:none}}
+</style>
+<section class="main">
+  <div class="wrap">
+    <div class="bar2">
+      <div class="seg" role="group" aria-label="정리 방식">
+        <button id="vTask" data-v="task" aria-pressed="true">업무별</button>
+        <button id="vUnit" data-v="unit" aria-pressed="false">단원별</button>
+      </div>
+      <div class="filters">
+        <select id="pf" aria-label="플랫폼">
+          <option value="">전체 플랫폼</option>
+          <option value="gas">Apps Script</option>
+          <option value="firebase">Firebase</option>
+          <option value="github">GitHub Pages</option>
+          <option value="etc">기타</option>
+          <option value="nourl">주소 넣기 필요</option>
+        </select>
+        <label class="tog"><input type="checkbox" id="favOnly"> 즐겨찾기만</label>
+      </div>
+    </div>
+    <p class="note" id="sampleNote" hidden></p>
+    <div class="layout">
+      <aside><div class="lbl" id="asideLbl">업무</div><ul id="side"></ul></aside>
+      <div id="groups"></div>
+    </div>
+  </div>
+</section>
+
+<style>
+footer{background:var(--lav);font-size:14px;color:var(--mute)}
+footer .wrap{display:flex;flex-wrap:wrap;gap:10px 24px;justify-content:space-between;padding-block:24px}
+footer b{color:var(--ink);font-weight:400}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--acc);margin-right:6px}
+</style>
+<footer>
+  <div class="wrap">
+    <span><span class="dot"></span>클릭수 저장 위치: <b id="mode">불러오는 중</b></span>
+    <span id="foot">마지막 갱신 —</span>
+  </div>
+</footer>
+
+<style>
+dialog{border:0;border-radius:24px;padding:0;width:min(760px,calc(100vw - 24px));max-height:calc(100vh - 32px);background:var(--card);color:var(--ink)}
+dialog::backdrop{background:rgba(60,40,90,.45)}
+.dh{display:flex;align-items:center;justify-content:space-between;padding:16px 22px;background:var(--lav);position:sticky;top:0;z-index:1}
+.dh h2{font-size:22px}
+.db{padding:20px 22px 24px}
+.x{width:44px;height:44px;border:0;background:var(--card);border-radius:50%;cursor:pointer;font-size:22px}
+.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.form label{display:flex;flex-direction:column;gap:5px;font-size:14px;color:var(--mute)}
+.form .full{grid-column:1/-1}
+.form input,.form select,.form textarea,.code{font-size:16px;border:2px solid var(--line);border-radius:14px;padding:10px 12px;background:var(--bg);color:var(--ink)}
+.form input:focus,.form select:focus,.form textarea:focus{border-color:var(--acc);outline:0}
+.form textarea{min-height:70px;resize:vertical}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.btn{min-height:44px;padding:0 18px;border-radius:999px;border:0;background:var(--lav);cursor:pointer;font-size:15px}
+.btn.pri{background:var(--acc);color:#fff}
+.btn.dan{background:var(--pink);color:var(--accInk)}
+.list{list-style:none;margin:16px 0 0;padding:6px;border-radius:16px;background:var(--bg);max-height:260px;overflow:auto}
+.list li{display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:12px;font-size:15px}
+.list li:hover{background:var(--card)}
+.list li i{width:10px;height:10px;border-radius:50%;background:var(--c);flex:none}
+.list li span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.list li small{color:var(--mute)}
+.list button{min-height:36px;padding:0 14px;border-radius:999px;border:0;background:var(--lav);cursor:pointer;font-size:14px}
+.code{width:100%;min-height:150px;font:13px/1.5 ui-monospace,Menlo,monospace;margin-top:8px}
+.hintline{margin:0;font-size:14px;color:var(--mute);background:var(--lemon);padding:10px 12px;border-radius:12px}
+.hintline a{color:var(--accInk);font-weight:700}
+.msg{font-size:14px;color:var(--accInk);min-height:20px;margin-top:8px}
+.dsec{margin-top:24px;padding-top:18px;border-top:2px dashed var(--line)}
+.dsec h3{font-size:18px;margin-bottom:6px}
+.dsec p{margin:0;font-size:14px;color:var(--mute)}
+@media(max-width:560px){.form{grid-template-columns:minmax(0,1fr)}}
+</style>
+<dialog id="dlg" aria-labelledby="dlgT">
+  <div class="dh"><h2 id="dlgT">앱 관리</h2><button class="x" id="dlgX" aria-label="닫기">×</button></div>
+  <div class="db">
+    <form class="form" id="form">
+      <input type="hidden" id="fId">
+      <label>웹앱 이름<input id="fName" required placeholder="예: 출석 체크"></label>
+      <label>플랫폼<select id="fPf"><option value="gas">Apps Script</option><option value="firebase">Firebase</option><option value="github">GitHub Pages</option><option value="etc">기타</option></select></label>
+      <label class="full">웹앱 주소 (https://로 시작)<input id="fUrl" type="url" required placeholder="https://script.google.com/macros/s/…/exec"></label>
+      <p class="full hintline" id="fEditWrap" hidden>앱스 스크립트 편집기에서 <b>배포 → 배포 관리</b>의 웹 앱 URL을 복사해 오세요. <a id="fEdit" href="#" target="_blank" rel="noopener">편집기 열기</a></p>
+      <label>업무<input id="fTask" list="taskList" required placeholder="예: 수업, 평가, 학급경영"></label>
+      <label>단원<input id="fUnit" list="unitList" placeholder="예: 1단원 (비우면 공통)"></label>
+      <label class="full">설명<textarea id="fDesc" placeholder="한 줄로 무엇을 하는 웹앱인지"></textarea></label>
+      <datalist id="taskList"></datalist><datalist id="unitList"></datalist>
+    </form>
+    <div class="btns">
+      <button class="btn pri" id="fSave">저장</button>
+      <button class="btn" id="fNew">새로 입력</button>
+      <button class="btn dan" id="fDel" hidden>이 웹앱 삭제</button>
+    </div>
+    <div class="msg" id="fMsg" role="status"></div>
+    <ul class="list" id="mList"></ul>
+
+    <div class="dsec">
+      <h3>모든 사람에게 반영하기</h3>
+      <p>여기서 고친 목록은 이 브라우저에만 저장돼요. 아래 코드를 복사해 index.html의 <code>DEFAULT_APPS</code> 부분을 바꾼 뒤 깃허브나 파이어베이스에 다시 올리면 모두에게 보여요.</p>
+      <textarea class="code" id="exportBox" readonly aria-label="내보낼 코드"></textarea>
+      <div class="btns"><button class="btn pri" id="copyBtn">코드 복사</button><button class="btn" id="resetBtn">코드에 있는 목록으로 되돌리기</button></div>
+    </div>
+    <div class="dsec">
+      <h3>목록 가져오기</h3>
+      <p>예전에 복사해 둔 목록을 붙여 넣고 적용하세요.</p>
+      <textarea class="code" id="importBox" aria-label="가져올 목록"></textarea>
+      <div class="btns"><button class="btn" id="importBtn">적용</button></div>
+    </div>
+  </div>
+</dialog>
+
+<script>
+{
+/* =========================================================
+   1) 기본 설정 — 여기만 고치면 됩니다
+   ========================================================= */
+const CONFIG = {
+  siteTitle: '수리중 과학 웹앱 포털',
+  // 업무 표시 순서 (여기 없는 업무는 뒤에 가나다순)
+  taskOrder: ['수업', '평가·생기부', '학급경영', '과학실 관리', '학교 업무', '업무 도구', '학년말 프로그램'],
+  // 단원 표시 순서 (여기 없는 단원은 뒤에 가나다순, '공통'은 맨 뒤)
+  unitOrder: ['생식과 유전', '광합성', '화학 반응', '물체의 운동', '전기 에너지', '기후위기'],
+  // 업무별 파스텔 색: pink, mint, sky, lav, peach, lemon 중에서 (없으면 자동)
+  taskColors: {'수업':'mint', '평가·생기부':'peach', '학급경영':'lemon', '과학실 관리':'sky', '학교 업무':'lav', '업무 도구':'sky', '학년말 프로그램':'pink'},
+  // 전체 방문자 클릭수를 모으려면 null 을 파이어베이스 웹 앱 설정 값으로 바꾸세요.
+  // 예: { apiKey:'AIza...', authDomain:'내프로젝트.firebaseapp.com', projectId:'내프로젝트', appId:'1:...:web:...' }
+  firebase: null,
+  statsCollection: 'portalStats'
+};
+
+/* =========================================================
+   2) 웹앱 목록 — id는 영문/숫자/-/_ 로, 한번 정하면 바꾸지 마세요(클릭수 기준)
+   platform: 'gas' | 'firebase' | 'github' | 'etc'   unit: 비우면 '공통'
+   url 이 비어 있으면 카드에 '주소 넣기'가 뜹니다. editUrl 은 앱스 스크립트 편집기 주소(관리 창에서만 보임)
+   ========================================================= */
+const DEFAULT_APPS = [
+  {"id": "ac-sim", "name": "에어컨 운전 시뮬레이터", "url": "https://hyangjung1977-maker.github.io/hyangjung1977-maker-Air-Conditioner-Operation-Simulator/", "platform": "github", "task": "수업", "unit": "전기 에너지", "desc": "에너지 등급·운전 방식에 따른 소비전력 비교"},
+  {"id": "heat-loss", "name": "난방 방식별 열손실 대시보드", "url": "https://hyangjung1977-maker.github.io/Heating-Method-Heat-Loss-Dashboard/", "platform": "github", "task": "수업", "unit": "전기 에너지", "desc": "난방 방식에 따른 열손실 비교"},
+  {"id": "heat-ac-sim", "name": "냉난방 시뮬레이션", "url": "https://hyangjung1977-maker.github.io/heating-and-ac-simulation/", "platform": "github", "task": "수업", "unit": "전기 에너지", "desc": "냉방과 난방 에너지 사용 시뮬레이션"},
+  {"id": "energy-eff", "name": "에너지 효율 시뮬레이션", "url": "https://hyangjung1977-maker.github.io/energy-efficiency-simulation/", "platform": "github", "task": "수업", "unit": "전기 에너지", "desc": "에너지 효율 비교 시뮬레이션"},
+  {"id": "chem-3d", "name": "3D 화학 반응 시뮬레이터", "url": "https://hyangjung1977-maker.github.io/chemical-equation/", "platform": "github", "task": "수업", "unit": "화학 반응", "desc": "화학 반응식을 3D 분자 모형으로"},
+  {"id": "definite-prop", "name": "일정 성분비 법칙 시뮬레이터", "url": "https://hyangjung1977-maker.github.io/Law-of-definite-proportions/", "platform": "github", "task": "수업", "unit": "화학 반응", "desc": "일정 성분비 법칙 화학 반응 시뮬레이터"},
+  {"id": "alchemist774", "name": "Molecular Lab", "url": "https://hyangjung1977-maker.github.io/2026-alchemist774/", "platform": "github", "task": "수업", "unit": "화학 반응", "desc": "분자 실험실"},
+  {"id": "alchemist774b", "name": "화학 반응 시뮬레이터", "url": "https://hyangjung1977-maker.github.io/alchemist774/", "platform": "github", "task": "수업", "unit": "화학 반응", "desc": "화학 반응 시뮬레이터"},
+  {"id": "photosyn-gh", "name": "광합성 라이브 수업 슬라이드 & 퀴즈", "url": "https://hyangjung1977-maker.github.io/photosynthesis/", "platform": "github", "task": "수업", "unit": "광합성", "desc": "광합성 라이브 수업 슬라이드와 퀴즈"},
+  {"id": "alchemist77", "name": "다중 섬광 사진 생성기", "url": "https://hyangjung1977-maker.github.io/2026-alchemist77/", "platform": "github", "task": "수업", "unit": "물체의 운동", "desc": "카메라·업로드 영상으로 다중 섬광 사진 만들기 (10fps·5초)"},
+  {"id": "free-fall", "name": "뉴턴의 사과: 자유낙하 실험", "url": "https://free-fall-motion-game.web.app", "platform": "firebase", "task": "수업", "unit": "물체의 운동", "desc": "자유낙하 운동 실험 게임"},
+  {"id": "const-velocity", "name": "일정한 속도의 우주 배달부", "url": "https://game-constant-velocity-motion.web.app", "platform": "firebase", "task": "수업", "unit": "물체의 운동", "desc": "등속 운동 게임"},
+  {"id": "alchemist773", "name": "과학 플래시 카드", "url": "https://hyangjung1977-maker.github.io/2026-alchemist773/", "platform": "github", "task": "수업", "unit": "", "desc": "과학 개념 플래시 카드"},
+  {"id": "mandalart-climate", "name": "기후위기 만다라트", "url": "https://mandalat-climate-crisis.web.app", "platform": "firebase", "task": "수업", "unit": "기후위기", "desc": "기후위기 주제 만다라트 활동"},
+  {"id": "picker", "name": "학생 번호 무작위 추첨기", "url": "https://hyangjung1977-maker.github.io/Picker/", "platform": "github", "task": "학급경영", "unit": "", "desc": "학생 번호를 무작위로 뽑아요"},
+  {"id": "grad-card", "name": "졸업 축하 카드 만들기", "url": "https://hyangjung1977-maker.github.io/graduation-congratulation-card-suri303/", "platform": "github", "task": "학년말 프로그램", "unit": "", "desc": "졸업 축하 카드 만들기 (3-3)"},
+  {"id": "obs-record", "name": "2026 수업공개 참관록 소감 조회", "url": "https://class-observation-record.web.app", "platform": "firebase", "task": "학교 업무", "unit": "", "desc": "수업공개 참관록 소감 조회 시스템"},
+  {"id": "obs-count-fb", "name": "공개수업 참관 조회 (파이어베이스)", "url": "https://class-observation-count.web.app", "platform": "firebase", "task": "학교 업무", "unit": "", "desc": "공개수업 참관 조회"},
+  {"id": "obs-count-gh", "name": "공개수업 참관 조회 (깃허브)", "url": "https://hyangjung1977-maker.github.io/2026-suri-class-observation-count-/", "platform": "github", "task": "학교 업무", "unit": "", "desc": "공개수업 참관 조회"},
+  {"id": "alchemist772", "name": "AI 에듀테크 허브", "url": "https://hyangjung1977-maker.github.io/2026-alchemist772/", "platform": "github", "task": "업무 도구", "unit": "", "desc": "7가지 카테고리, 80개가 넘는 AI·에듀테크 도구 모음"},
+  {"id": "memo-gh", "name": "나의 메모장 (깃허브)", "url": "https://hyangjung1977-maker.github.io/2026-alchemist771/", "platform": "github", "task": "업무 도구", "unit": "", "desc": "클라우드 동기화 메모장"},
+  {"id": "memo-fb", "name": "나의 메모장 (파이어베이스)", "url": "https://carbide-algebra-423504-r3.web.app", "platform": "firebase", "task": "업무 도구", "unit": "", "desc": "클라우드 동기화 메모장"},
+  {"id": "g_CAeZgoI_n1", "name": "생식과 유전 활동 앱", "url": "", "platform": "gas", "task": "수업", "unit": "생식과 유전", "desc": "생식과 유전 단원 활동을 모은 앱", "editUrl": "https://script.google.com/d/1CAeZgoI_n1cI0zTkOXGAlgtWjKjb2M_mrlyfxUnrceOB8cj6wbYU7Tlp/edit"},
+  {"id": "g_fSv50fp8zw", "name": "생식과 유전 용어 퀴즈", "url": "", "platform": "gas", "task": "수업", "unit": "생식과 유전", "desc": "단원 핵심 용어 퀴즈", "editUrl": "https://script.google.com/d/1fSv50fp8zwx7oSNLgPsiRWb6_dmwz7ip42BxZmvVec2D7eFmhdATovCR/edit"},
+  {"id": "g_xaWVu4u8HM", "name": "생식과 유전 개념 풀이", "url": "", "platform": "gas", "task": "수업", "unit": "생식과 유전", "desc": "개념 문제 풀이", "editUrl": "https://script.google.com/d/1xaWVu4u8HMP4cTWBTNhkRVHXxlXKWh1Q1OA5sJq-K9Ij6OgYYTO-W09H/edit"},
+  {"id": "g_qFly0DAJwk", "name": "퀴즈(용어)", "url": "", "platform": "gas", "task": "수업", "unit": "생식과 유전", "desc": "용어 퀴즈", "editUrl": "https://script.google.com/d/1qFly0DAJwkq_8f3pZUFIuWK7Bg9UV-ivq99q7h1laL_wf1o39IaYZiJn/edit"},
+  {"id": "g_yMIUrUVGG9", "name": "세포분열 퀴즈", "url": "", "platform": "gas", "task": "수업", "unit": "생식과 유전", "desc": "세포분열 퀴즈", "editUrl": "https://script.google.com/d/1yMIUrUVGG9lTHiwv3U9jPKnVcUeOhiQAjLW51kydIB-9337IskxUrmM2/edit"},
+  {"id": "g_XYPfzEWMPB", "name": "세포분열 멘델유전 가계도", "url": "", "platform": "gas", "task": "수업", "unit": "생식과 유전", "desc": "세포분열·멘델 유전·가계도 활동", "editUrl": "https://script.google.com/d/1XYPfzEWMPBKj2NoZBppk_iWbsMYzQW0zYtqlYdfFKEjDJBQ5JQneWYKJ/edit"},
+  {"id": "g_5xPCHgxhuZ", "name": "멘델의 유전 법칙 사이트", "url": "", "platform": "gas", "task": "수업", "unit": "생식과 유전", "desc": "멘델의 유전 법칙 학습 사이트", "editUrl": "https://script.google.com/d/15xPCHgxhuZ-obba0C3t6VBrUHYWvVmwxLVbd1L2o9Zo-IwRSy0breBzr/edit"},
+  {"id": "g_ejIbstKZua", "name": "멘델 유전 법칙(로그인 유지)", "url": "", "platform": "gas", "task": "수업", "unit": "생식과 유전", "desc": "로그인 상태가 유지되는 버전", "editUrl": "https://script.google.com/d/1ejIbstKZua0Z6CZ3mVCnu8fjfK2Q2o98KX_bvI9aRCUyJxmQdCoKOcz-/edit"},
+  {"id": "g_t_phDSjp6S", "name": "멘델유전실험 탐구", "url": "", "platform": "gas", "task": "수업", "unit": "생식과 유전", "desc": "멘델 유전 실험 탐구 활동", "editUrl": "https://script.google.com/d/1t_phDSjp6SOimGnM34tLSmcPU7718iVCuHOGCYquSJK79ZffKvy3j43H/edit"},
+  {"id": "g_aWQ1OeuB3t", "name": "분리의 법칙(판다·초파리·완두)", "url": "", "platform": "gas", "task": "수업", "unit": "생식과 유전", "desc": "판다, 초파리, 완두로 알아보는 분리의 법칙", "editUrl": "https://script.google.com/d/1aWQ1OeuB3tJv_amuov55rmlXT_zpgFXnzeWxOUZ-3cWGUI-qyV3UEkj4/edit"},
+  {"id": "g__r58FMtGkn", "name": "판다유전교배소(모둠활동)", "url": "", "platform": "gas", "task": "수업", "unit": "생식과 유전", "desc": "모둠별 판다 교배 활동", "editUrl": "https://script.google.com/d/1_r58FMtGknip4kXeNlmqE2olskkDQQq_ypihQP4WgXLESRwwixm-gdZN/edit"},
+  {"id": "g_1z8B9VtaP_", "name": "자가수분 타가수분", "url": "", "platform": "gas", "task": "수업", "unit": "생식과 유전", "desc": "자가수분과 타가수분 비교 활동", "editUrl": "https://script.google.com/d/11z8B9VtaP_t3rPg5tUeXCAaGVfZEyrMRDyDXH-vA3A50uUXn5WO3DEPr/edit"},
+  {"id": "g_Mu-yMS6ZFo", "name": "타가수분 자가수분", "url": "", "platform": "gas", "task": "수업", "unit": "생식과 유전", "desc": "자가수분·타가수분 활동 (다른 버전)", "editUrl": "https://script.google.com/d/1Mu-yMS6ZFoq9hdsXpvKApFFeIAYkcPS2SsMEC-w5jVO-FOuc784-xIo0/edit"},
+  {"id": "g_nA-v-BGcr3", "name": "3D 용어 퀴즈 및 가계도", "url": "", "platform": "gas", "task": "수업", "unit": "생식과 유전", "desc": "3D 용어 퀴즈와 가계도 활동", "editUrl": "https://script.google.com/d/1nA-v-BGcr3WDv0DqMxVGm45anah1tOdWF7ZiQ05jVZlPjjxMfOfj3fE3/edit"},
+  {"id": "g_KCSJv7xQO1", "name": "3D 문항, 가계도, 배틀 최종", "url": "", "platform": "gas", "task": "수업", "unit": "생식과 유전", "desc": "3D 문항·가계도·배틀 최종본", "editUrl": "https://script.google.com/d/1KCSJv7xQO1HguxFFri_rMO1YK1R_GbU6q47Z7WHnAnqDD6cqzMs5hq4m/edit"},
+  {"id": "g_lNWQi-L0Pw", "name": "광합성 슬라이드", "url": "", "platform": "gas", "task": "수업", "unit": "광합성", "desc": "광합성 수업 슬라이드", "editUrl": "https://script.google.com/d/1lNWQi-L0Pw2tdcO3GAuoPC2AaoMpojedwxWCkxbfJHI9Ulr4MEul0akv/edit"},
+  {"id": "g_-iGaHrtNES", "name": "ENTP 보드게임 수업", "url": "", "platform": "gas", "task": "수업", "unit": "", "desc": "보드게임 수업", "editUrl": "https://script.google.com/d/1-iGaHrtNESoRzOzSwpI2Taj1kpjl2nk-YsjR1h-b98CgiY8jOo2Exfzu/edit"},
+  {"id": "g_TCqTbIK_Hk", "name": "설문지(세포분열까지)", "url": "", "platform": "gas", "task": "평가·생기부", "unit": "생식과 유전", "desc": "세포분열까지 범위 설문·점검", "editUrl": "https://script.google.com/d/1TCqTbIK_HkHTmvQVoka0h1QY_M1veAJ0AxHrvvmcvwuNYHpR2WWzV1A-/edit"},
+  {"id": "g_BA_P9klXLh", "name": "생기부용(용어, 가계도, 3D)", "url": "", "platform": "gas", "task": "평가·생기부", "unit": "생식과 유전", "desc": "생기부 기록용 활동: 용어·가계도·3D", "editUrl": "https://script.google.com/d/1BA_P9klXLhfPsCmCK9M9t6E0JZQRZdAs2k5XXVk2IEeh4dqksO9ShLYC/edit"},
+  {"id": "g_h5p89857wm", "name": "생기부용(세포분열)", "url": "", "platform": "gas", "task": "평가·생기부", "unit": "생식과 유전", "desc": "생기부 기록용 세포분열 활동", "editUrl": "https://script.google.com/d/1h5p89857wmiP-mK-I6MT-KefHbRB63RZ8GOcVD6iMUeEVbHwKg1NdGWt/edit"},
+  {"id": "g_FhxIhFpMgA", "name": "판다유전교배소(생기부용)", "url": "", "platform": "gas", "task": "평가·생기부", "unit": "생식과 유전", "desc": "생기부 기록용 판다 교배 활동", "editUrl": "https://script.google.com/d/1FhxIhFpMgAexO8LcTpTHQhPyKqapJ0aZu-Ho9HDXXIHFpOSaD4MWky5X/edit"},
+  {"id": "g_MJE8lV4jzn", "name": "교과세특작성앱", "url": "", "platform": "gas", "task": "평가·생기부", "unit": "", "desc": "교과 세부능력 특기사항 작성 도우미", "editUrl": "https://script.google.com/d/1MJE8lV4jznpeoVwXyTQ1oE5fvBEPk4fqvpImgC7_6vKrqZcC44O-AeCv/edit"},
+  {"id": "g_NHhGx53ZlG", "name": "과학실 물품 검색사이트(최종)", "url": "", "platform": "gas", "task": "과학실 관리", "unit": "", "desc": "과학실 물품 위치 검색 (최종본)", "editUrl": "https://script.google.com/d/1NHhGx53ZlGADy6LT5UfmrGq1lSGXUERRazFqLlYNHxw4Wk3dEbqqG8R3/edit"},
+  {"id": "g_PDD9lQTAXl", "name": "과학실 물품정리사이트(3D)", "url": "", "platform": "gas", "task": "과학실 관리", "unit": "", "desc": "과학실 물품을 3D로 정리해 보기", "editUrl": "https://script.google.com/d/1PDD9lQTAXlI3ctDNBKMXnjQD3EkCwCYR3v-rV9c7W4oC9tUK9pOWyg3x/edit"},
+  {"id": "g_UgoIQmFZuc", "name": "과학실 물품 검색(수리중) 인쇄기능", "url": "", "platform": "gas", "task": "과학실 관리", "unit": "", "desc": "수리중학교 과학실 물품 검색, 인쇄 기능", "editUrl": "https://script.google.com/d/1UgoIQmFZuczH9k7qorztXRuzv90lmldIEet_Y4aknezXygAQWXVJmORy/edit"},
+  {"id": "g_xkTN7VDsql", "name": "과학실 물품검색 사이트(수리중)", "url": "", "platform": "gas", "task": "과학실 관리", "unit": "", "desc": "수리중학교 과학실 물품 검색", "editUrl": "https://script.google.com/d/1xkTN7VDsqlLFG8eduRJY_g_lZoIgL1Htn0m752dmhPqC0FW5HbqgQuSw/edit"},
+  {"id": "g_zcB3_xJrPU", "name": "과학실 물품 검색(수리중 과학실) 인쇄가능", "url": "", "platform": "gas", "task": "과학실 관리", "unit": "", "desc": "수리중 과학실 물품 검색, 인쇄 가능 버전", "editUrl": "https://script.google.com/d/1zcB3_xJrPUoo9wi-ayXMjTBAcqNnZM1QiuY5EoxrkyLC31I3busOZ4dr/edit"},
+  {"id": "g_djVy_XI9qd", "name": "2026 방탈출", "url": "", "platform": "gas", "task": "학년말 프로그램", "unit": "", "desc": "학년말 프로그램 방탈출", "editUrl": "https://script.google.com/d/1djVy_XI9qdw4MOaew4pAqYAC4tAwFMRp95iDBMecZYiaL-gWcytfIvFU/edit"},
+  {"id": "g_4t2i9un0H-", "name": "2026 대안 방탈출", "url": "", "platform": "gas", "task": "학년말 프로그램", "unit": "", "desc": "학년말 프로그램 대안 방탈출", "editUrl": "https://script.google.com/d/14t2i9un0H-mjTp9XgSAHKodBsDr1Lbzk0zW4ySiQuR4yJE3-GJieaINt/edit"},
+  {"id": "g_yWix6qcUaU", "name": "학교 랜선 2026", "url": "", "platform": "gas", "task": "학교 업무", "unit": "", "desc": "학교 랜선 관리", "editUrl": "https://script.google.com/d/1yWix6qcUaUeDFDMM0zjyxDTHCVJYs6ehgEtufpAMzNuilZkmnkh4c6LK/edit"}
+];
+
+/* ========================================================= */
+const PF = {gas:'Apps Script', firebase:'Firebase', github:'GitHub Pages', etc:'기타'};
+const PALETTE = ['mint', 'peach', 'lav', 'pink', 'sky', 'lemon'];
+const COMMON = '공통';
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const safeUrl = u => /^https:\/\//i.test(u || '') ? u : '';
+const num = n => (+n || 0).toLocaleString('ko-KR');
+const ls = {
+  get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} },
+  del(k){ try{ localStorage.removeItem(k); }catch(e){} }
+};
+const pad = n => String(n).padStart(2, '0');
+const dkey = (d = new Date()) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const lastDays = n => Array.from({length:n}, (_, i) => { const d = new Date(); d.setDate(d.getDate() - (n - 1 - i)); return d; });
+const WD = ['일','월','화','수','목','금','토'];
+const hashIdx = s => [...String(s)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+const colorOf = key => 'var(--' + (CONFIG.taskColors[key] || PALETTE[hashIdx(key) % PALETTE.length]) + ')';
+
+let apps = ls.get('portal.apps.v3', null) || DEFAULT_APPS;
+let favs = new Set(ls.get('portal.fav', []));
+let recent = ls.get('portal.recent', []);
+let stats = {total:{}, daily:{}};
+let view = 'task';
+
+/* ---------- 클릭수 저장소: Firebase(전체 합산) 또는 이 브라우저 ---------- */
+const loadScript = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+const Local = {
+  name:'이 브라우저 (나에게만 보임)',
+  async load(){ return ls.get('portal.stats', {total:{}, daily:{}}); },
+  async hit(id){
+    const s = ls.get('portal.stats', {total:{}, daily:{}}), k = dkey();
+    s.total[id] = (s.total[id] || 0) + 1;
+    (s.daily[k] ||= {})[id] = (s.daily[k][id] || 0) + 1;
+    const keep = new Set(lastDays(60).map(dkey));
+    for (const d in s.daily) if (!keep.has(d)) delete s.daily[d];
+    ls.set('portal.stats', s);
+  }
+};
+const FB = {
+  name:'Firebase (모든 방문자 합산)',
+  async init(){
+    const V = 'https://cdn.jsdelivr.net/npm/firebase@10.12.2/';
+    await loadScript(V + 'firebase-app-compat.js');
+    await loadScript(V + 'firebase-firestore-compat.js');
+    if (!firebase.apps.length) firebase.initializeApp(CONFIG.firebase);
+    this.fs = firebase.firestore();
+    this.col = this.fs.collection(CONFIG.statsCollection);
+  },
+  async load(){
+    const days = lastDays(7).map(dkey);
+    const [tot, ...ds] = await Promise.all([this.col.doc('totals').get(), ...days.map(d => this.col.doc('d_' + d).get())]);
+    const daily = {};
+    ds.forEach((s, i) => { if (s.exists) daily[days[i]] = s.data(); });
+    return {total: tot.exists ? tot.data() : {}, daily};
+  },
+  async hit(id){
+    const inc = firebase.firestore.FieldValue.increment(1);
+    await Promise.all([
+      this.col.doc('totals').set({[id]: inc}, {merge:true}),
+      this.col.doc('d_' + dkey()).set({[id]: inc}, {merge:true})
+    ]);
+  }
+};
+let store = Local;
+
+/* ---------- 그리기 ---------- */
+const todayMap = () => stats.daily[dkey()] || {};
+const sum = o => Object.values(o || {}).reduce((a, b) => a + (+b || 0), 0);
+const unitOf = a => (a.unit || '').trim() || COMMON;
+const keyOf = a => view === 'task' ? (a.task || '기타') : unitOf(a);
+const byId = id => apps.find(a => a.id === id);
+const appColor = a => colorOf(a.task || '기타');
+
+function groupOrder(keys){
+  if (view === 'task') {
+    const o = CONFIG.taskOrder;
+    return keys.sort((a, b) => ((o.indexOf(a) + 1 || 999) - (o.indexOf(b) + 1 || 999)) || a.localeCompare(b, 'ko'));
+  }
+  const o = CONFIG.unitOrder || [];
+  return keys.sort((a, b) => (a === COMMON) - (b === COMMON) || ((o.indexOf(a) + 1 || 999) - (o.indexOf(b) + 1 || 999)) || a.localeCompare(b, 'ko', {numeric:true}));
+}
+const groupColor = (k, i) => view === 'task' ? colorOf(k) : 'var(--' + PALETTE[i % PALETTE.length] + ')';
+
+function filtered(){
+  const q = $('q').value.trim().toLowerCase(), p = $('pf').value, fo = $('favOnly').checked;
+  return apps.filter(a => (!p || (p === 'nourl' ? !safeUrl(a.url) : a.platform === p)) && (!fo || favs.has(a.id)) &&
+    (!q || [a.name, a.desc, a.task, unitOf(a), PF[a.platform]].join(' ').toLowerCase().includes(q)));
+}
+
+const star = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>';
+
+function card(a, c){
+  const t = todayMap()[a.id] || 0, tot = stats.total[a.id] || 0, u = safeUrl(a.url), f = favs.has(a.id);
+  const other = view === 'task' ? unitOf(a) : (a.task || '기타');
+  const pf = PF[a.platform] ? a.platform : 'etc';
+  return `<article class="card" style="--c:${c}">
+    <div class="ct">
+      <span class="tile" aria-hidden="true">${esc((a.name || '?').trim().charAt(0))}</span>
+      <div><h4>${u ? `<a href="${esc(u)}" target="_blank" rel="noopener" data-open="${esc(a.id)}">${esc(a.name)}</a>` : esc(a.name)}</h4><p class="meta">${esc(other)}</p></div>
+      <button class="fav" data-fav="${esc(a.id)}" aria-pressed="${f}" aria-label="${esc(a.name)} 즐겨찾기">${star}</button>
+    </div>
+    <p class="desc">${esc(a.desc)}</p>
+    <div class="cf"><span class="pf">${PF[pf]}</span><span class="cnt">오늘 <b>${num(t)}</b> · 누적 ${num(tot)}</span>
+      ${u ? `<a class="open" href="${esc(u)}" target="_blank" rel="noopener" data-open="${esc(a.id)}">열기</a>` : `<button class="open need" data-fix="${esc(a.id)}">주소 넣기</button>`}</div>
+  </article>`;
+}
+
+function renderGroups(){
+  const list = filtered(), map = {};
+  list.forEach(a => (map[keyOf(a)] ||= []).push(a));
+  const keys = groupOrder(Object.keys(map)), tm = todayMap();
+  $('asideLbl').textContent = view === 'task' ? '업무' : '단원';
+  $('side').innerHTML = keys.map((k, i) => `<li><a href="#g${i}" style="--c:${groupColor(k, i)}">${esc(k)}<span>${map[k].length}</span></a></li>`).join('');
+  $('groups').innerHTML = keys.length ? keys.map((k, i) => {
+    const g = map[k], tc = g.reduce((s, a) => s + (tm[a.id] || 0), 0), gc = groupColor(k, i);
+    return `<section class="group" id="g${i}" style="--c:${gc}"><h3><span class="pill">${esc(k)}</span><small>${g.length}개</small><span class="gc">오늘 ${num(tc)}회</span></h3><div class="grid">${g.map(a => card(a, view === 'task' ? gc : appColor(a))).join('')}</div></section>`;
+  }).join('') : `<p class="none">조건에 맞는 웹앱이 없어요.</p>`;
+}
+
+function renderTop(){
+  const tm = todayMap(), tT = sum(tm), tA = sum(stats.total);
+  $('rToday').textContent = num(tT);
+  $('rTotal').textContent = num(tA);
+  $('rApps').textContent = num(apps.length);
+  const ds = lastDays(7), vals = ds.map(d => sum(stats.daily[dkey(d)])), mx = Math.max(1, ...vals);
+  $('bars').innerHTML = vals.map((v, i) => `<div class="${i === 6 ? 'today' : ''}"><em>${num(v)}</em><i style="height:${Math.round(v / mx * 100)}%"></i></div>`).join('');
+  $('days').innerHTML = ds.map((d, i) => `<span class="${i === 6 ? 'today' : ''}">${i === 6 ? '오늘' : (d.getMonth() + 1) + '/' + d.getDate() + ' ' + WD[d.getDay()]}</span>`).join('');
+  const now = new Date();
+  $('todayLabel').textContent = `${now.getMonth() + 1}월 ${now.getDate()}일 ${WD[now.getDay()]}요일`;
+
+  const useToday = tT > 0, src = useToday ? tm : stats.total;
+  const top = apps.map(a => [a, +src[a.id] || 0]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  $('rankNote').textContent = useToday ? '오늘 클릭 기준' : (top.length ? '오늘 기록이 없어 누적 기준' : '');
+  const m = top.length ? top[0][1] : 1;
+  $('rank').innerHTML = top.length ? top.map(([a, n], i) => `<li style="--c:${appColor(a)}"><span class="no">${i + 1}</span><div><a href="${esc(safeUrl(a.url) || '#')}" target="_blank" rel="noopener" data-open="${esc(a.id)}">${esc(a.name)}</a><div class="meter"><i style="width:${Math.round(n / m * 100)}%"></i></div></div><span class="n">${num(n)}</span></li>`).join('')
+    : `<li class="empty">아직 클릭 기록이 없어요. 아래 웹앱을 열어 보세요.</li>`;
+
+  const chip = a => `<a href="${esc(safeUrl(a.url) || '#')}" target="_blank" rel="noopener" data-open="${esc(a.id)}" style="--c:${appColor(a)}">${esc(a.name)}</a>`;
+  const fl = apps.filter(a => favs.has(a.id));
+  $('favs').innerHTML = fl.length ? fl.map(chip).join('') : `<span class="hint">카드의 별을 눌러 추가하세요.</span>`;
+  const rl = recent.map(byId).filter(Boolean);
+  $('recent').innerHTML = rl.length ? rl.map(chip).join('') : `<span class="hint">아직 없어요.</span>`;
+  const need = apps.filter(a => !safeUrl(a.url)).length;
+  $('sampleNote').hidden = !need;
+  $('sampleNote').textContent = `배포 주소가 아직 없는 웹앱이 ${need}개 있어요. 카드의 ‘주소 넣기’를 누르면 편집기 링크와 함께 바로 채울 수 있어요.`;
+}
+
+function render(){ renderTop(); renderGroups(); }
+
+function setView(v){
+  view = v === 'unit' ? 'unit' : 'task';
+  $('vTask').setAttribute('aria-pressed', view === 'task');
+  $('vUnit').setAttribute('aria-pressed', view === 'unit');
+  document.querySelectorAll('nav a[data-view]').forEach(a => a.toggleAttribute('aria-current', a.dataset.view === view));
+  renderGroups();
+}
+
+/* ---------- 이벤트 ---------- */
+document.addEventListener('click', e => {
+  const o = e.target.closest('[data-open]');
+  if (o) {
+    const id = o.dataset.open;
+    if (!safeUrl(o.getAttribute('href'))) { e.preventDefault(); return; }
+    const k = dkey();
+    stats.total[id] = (+stats.total[id] || 0) + 1;
+    (stats.daily[k] ||= {})[id] = (+stats.daily[k][id] || 0) + 1;
+    recent = [id, ...recent.filter(x => x !== id)].slice(0, 8);
+    ls.set('portal.recent', recent);
+    render();
+    store.hit(id).catch(err => console.warn('클릭 기록 실패', err));
+    return;
+  }
+  const fx = e.target.closest('[data-fix]');
+  if (fx) { fillManage(); editForm(byId(fx.dataset.fix)); dlg.showModal(); $('fUrl').focus(); return; }
+  const f = e.target.closest('[data-fav]');
+  if (f) {
+    const id = f.dataset.fav;
+    favs.has(id) ? favs.delete(id) : favs.add(id);
+    ls.set('portal.fav', [...favs]);
+    render();
+  }
+});
+$('q').addEventListener('input', renderGroups);
+$('pf').addEventListener('change', renderGroups);
+$('favOnly').addEventListener('change', renderGroups);
+document.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => { location.hash = b.dataset.v; setView(b.dataset.v); }));
+addEventListener('hashchange', () => { const h = location.hash.slice(1); if (h === 'task' || h === 'unit') setView(h); });
+
+/* ---------- 앱 관리 ---------- */
+const dlg = $('dlg');
+const saveApps = () => { ls.set('portal.apps.v3', apps); fillManage(); render(); };
+function fillManage(){
+  const tasks = [...new Set([...CONFIG.taskOrder, ...apps.map(a => a.task).filter(Boolean)])];
+  const units = [...new Set(apps.map(a => a.unit).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ko', {numeric:true}));
+  $('taskList').innerHTML = tasks.map(t => `<option value="${esc(t)}">`).join('');
+  $('unitList').innerHTML = units.map(t => `<option value="${esc(t)}">`).join('');
+  $('mList').innerHTML = apps.map(a => `<li style="--c:${appColor(a)}"><i></i><span>${esc(a.name)} <small>${esc(a.task)} · ${esc(unitOf(a))} · ${PF[a.platform] || '기타'}</small></span><button data-edit="${esc(a.id)}">편집</button></li>`).join('');
+  $('exportBox').value = 'const DEFAULT_APPS = ' + JSON.stringify(apps, null, 2).replace(/</g, '\\u003c') + ';';
+}
+function editForm(a){
+  $('fId').value = a ? a.id : '';
+  $('fName').value = a ? a.name : ''; $('fUrl').value = a ? a.url : ''; $('fPf').value = a ? (a.platform || 'gas') : 'gas';
+  $('fTask').value = a ? a.task : ''; $('fUnit').value = a ? (a.unit || '') : ''; $('fDesc').value = a ? (a.desc || '') : '';
+  const eu = a && safeUrl(a.editUrl); $('fEditWrap').hidden = !eu; $('fEdit').href = eu || '#';
+  $('fDel').hidden = !a; $('fDel').dataset.armed = ''; $('fDel').textContent = '이 웹앱 삭제';
+  $('fMsg').textContent = a ? `‘${a.name}’ 편집 중` : '';
+}
+$('openManage').addEventListener('click', e => { e.preventDefault(); fillManage(); editForm(null); dlg.showModal(); });
+$('dlgX').addEventListener('click', () => dlg.close());
+$('fNew').addEventListener('click', () => editForm(null));
+$('mList').addEventListener('click', e => { const b = e.target.closest('[data-edit]'); if (b) { editForm(byId(b.dataset.edit)); $('fName').focus(); } });
+$('fSave').addEventListener('click', () => {
+  const name = $('fName').value.trim(), url = $('fUrl').value.trim(), task = $('fTask').value.trim();
+  if (!name || !task) { $('fMsg').textContent = '이름과 업무는 꼭 적어 주세요.'; return; }
+  if (!safeUrl(url)) { $('fMsg').textContent = '주소는 https:// 로 시작해야 해요.'; return; }
+  const rec = {id: $('fId').value || ('app_' + Date.now().toString(36)), name, url, platform: $('fPf').value, task, unit: $('fUnit').value.trim(), desc: $('fDesc').value.trim()};
+  const i = apps.findIndex(a => a.id === rec.id);
+  if (i >= 0 && apps[i].editUrl) rec.editUrl = apps[i].editUrl;
+  apps = i >= 0 ? apps.map(a => a.id === rec.id ? rec : a) : [...apps, rec];
+  saveApps(); editForm(rec); $('fMsg').textContent = `‘${name}’ 저장했어요.`;
+});
+$('fDel').addEventListener('click', () => {
+  const id = $('fId').value, a = byId(id);
+  if (!a) return;
+  if ($('fDel').dataset.armed !== id) { $('fDel').dataset.armed = id; $('fDel').textContent = '한 번 더 누르면 삭제'; return; }
+  apps = apps.filter(x => x.id !== id);
+  saveApps(); editForm(null); $('fMsg').textContent = `‘${a.name}’ 삭제했어요.`;
+});
+$('copyBtn').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText($('exportBox').value); $('copyBtn').textContent = '복사했어요'; }
+  catch (e) { $('exportBox').select(); $('copyBtn').textContent = '선택됨 · Ctrl+C'; }
+  setTimeout(() => $('copyBtn').textContent = '코드 복사', 2000);
+});
+$('resetBtn').addEventListener('click', () => { ls.del('portal.apps.v3'); apps = DEFAULT_APPS; fillManage(); editForm(null); render(); $('fMsg').textContent = '코드에 있는 목록으로 되돌렸어요.'; });
+$('importBtn').addEventListener('click', () => {
+  try {
+    const t = $('importBox').value.trim().replace(/^const\s+DEFAULT_APPS\s*=\s*/, '').replace(/;\s*$/, '');
+    const arr = JSON.parse(t);
+    if (!Array.isArray(arr) || !arr.every(a => a && a.id && a.name)) throw 0;
+    apps = arr.map(a => ({id:String(a.id), name:String(a.name), url:String(a.url || ''), platform:PF[a.platform] ? a.platform : 'etc', task:String(a.task || '기타'), unit:String(a.unit || ''), desc:String(a.desc || ''), ...(a.editUrl ? {editUrl:String(a.editUrl)} : {})}));
+    saveApps(); $('importBox').value = ''; $('fMsg').textContent = `${apps.length}개 웹앱을 가져왔어요.`;
+  } catch (e) { $('fMsg').textContent = '목록 형식이 맞지 않아요. 복사해 둔 코드 그대로인지 확인해 주세요.'; }
+});
+
+addEventListener('claude:export', e => e.detail.setRows('#groups', filtered().map(a => ({'웹앱':a.name, '업무':a.task, '단원':unitOf(a), '플랫폼':PF[a.platform] || '기타', '주소':a.url, '오늘 클릭':todayMap()[a.id] || 0, '누적 클릭':stats.total[a.id] || 0}))));
+
+/* ---------- 시작 ---------- */
+$('siteTitle').textContent = CONFIG.siteTitle;
+document.title = CONFIG.siteTitle;
+setView(location.hash.slice(1) === 'unit' ? 'unit' : 'task');
+render();
+
+async function boot(){
+  try { if (CONFIG.firebase) { await FB.init(); store = FB; } }
+  catch (e) { console.warn('Firebase 연결 실패, 브라우저 저장으로 전환', e); store = Local; }
+  $('mode').textContent = store.name;
+  const timer = setTimeout(() => { $('foot').textContent = '클릭수를 불러오는 데 시간이 걸리고 있어요'; }, 10000);
+  try {
+    const s = await store.load();
+    stats = {total: s.total || {}, daily: s.daily || {}};
+    $('foot').textContent = '마지막 갱신 ' + new Date().toLocaleTimeString('ko-KR', {hour:'2-digit', minute:'2-digit'});
+  } catch (e) {
+    $('foot').textContent = '클릭수를 불러오지 못했어요 (Firestore 규칙을 확인하세요)'; console.warn(e);
+  }
+  clearTimeout(timer);
+  render();
+}
+boot();
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>

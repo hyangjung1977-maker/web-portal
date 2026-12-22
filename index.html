@@ -356,9 +356,14 @@ const CONFIG = {
   taskColors: {'수업':'mint', '평가·생기부':'peach', '학급경영':'lemon', '과학실 관리':'sky', '학교 업무':'lav', '업무 도구':'sky', '학년말 프로그램':'pink'},
   // 전체 방문자 클릭수를 모으려면 null 을 파이어베이스 웹 앱 설정 값으로 바꾸세요.
   // 예: { apiKey:'AIza...', authDomain:'내프로젝트.firebaseapp.com', projectId:'내프로젝트', appId:'1:...:web:...' }
-  // ▼▼▼ 여기! null 을 지우고 { apiKey:'...', ... } 를 붙여 넣으세요 ▼▼▼
-  firebase: null,
-  // ▲▲▲ (뒤의 쉼표는 남겨 두세요) ▲▲▲
+  firebase: {
+    apiKey: "AIzaSyBTEklEBsODSj3h3WZfORLMz3OtqBoA8hY",
+  authDomain: "web-app-deployment-8fc40.firebaseapp.com",
+  projectId: "web-app-deployment-8fc40",
+  storageBucket: "web-app-deployment-8fc40.firebasestorage.app",
+  messagingSenderId: "1002968904489",
+  appId: "1:1002968904489:web:62bf91fa85c928e0d6bd38"
+  },
   statsCollection: 'portalStats',
   // 관리자 로그인: 파이어베이스 Authentication 에 아래 이메일로 계정을 만드세요 (비밀번호 6자 이상)
   adminId: 'admin',
@@ -747,8 +752,8 @@ setView(location.hash.slice(1) === 'unit' ? 'unit' : 'task');
 render();
 
 async function boot(){
-  // 설정이 비어 있고 Firebase Hosting 주소라면 설정을 자동으로 읽어 옵니다
-  if (!CONFIG.firebase && /\.(web\.app|firebaseapp\.com)$/.test(location.hostname)) {
+  // Firebase Hosting 주소라면 호스팅이 알려 주는 설정을 우선 사용합니다
+  if (/\.(web\.app|firebaseapp\.com)$/.test(location.hostname)) {
     try {
       const r = await fetch('/__/firebase/init.json');
       const j = r.ok ? await r.json() : null;

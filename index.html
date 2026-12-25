@@ -30,7 +30,7 @@
       }
       match /portalConfig/{doc} {
         allow read: if true;
-        allow write: if request.auth != null && request.auth.token.email == 'admin@portal2.local';
+        allow write: if request.auth != null && request.auth.token.email == 'admin@portal.local';
       }
     }
   }
@@ -361,17 +361,17 @@ const CONFIG = {
   firebase: {
   apiKey: "AIzaSyCpDV0Wi48EZNE2FFIMCqLveGCJGrIQe-E",
   authDomain: "new005.firebaseapp.com",
-  databaseURL: "https://new005.firebaseio.com",
   projectId: "new005",
   storageBucket: "new005.firebasestorage.app",
   messagingSenderId: "930317274373",
   appId: "1:930317274373:web:6eb6b6fc81b098b427fb6c",
+  databaseURL: "https://new005.firebaseio.com",
   measurementId: "G-5Z5JR8FMN6"
 },
   statsCollection: 'portalStats',
   // 관리자 로그인: 파이어베이스 Authentication 에 아래 이메일로 계정을 만드세요 (비밀번호 6자 이상)
   adminId: 'admin',
-  adminEmail: 'admin@portal2.local'
+  adminEmail: 'admin@portal.local'
 };
 
 /* =========================================================
